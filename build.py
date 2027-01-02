@@ -6,6 +6,18 @@ PRECOS = json.load(open(f"{ROOT}/precos.json", encoding="utf-8"))
 AVAL = json.load(open(f"{ROOT}/avaliacoes.json", encoding="utf-8"))
 sys.path.insert(0, ROOT)
 import brasil
+
+def _homog(src, dst):
+    A = []; b = []
+    for (x, y), (u, v) in zip(src, dst):
+        A.append([x, y, 1, 0, 0, 0, -u * x, -u * y]); b.append(u)
+        A.append([0, 0, 0, x, y, 1, -v * x, -v * y]); b.append(v)
+    for c in range(8):
+        p = max(range(c, 8), key=lambda r: abs(A[r][c])); A[c], A[p] = A[p], A[c]; b[c], b[p] = b[p], b[c]
+        for r in range(8):
+            if r != c:
+                f = A[r][c] / A[c][c]; A[r] = [a - f * z for a, z in zip(A[r], A[c])]; b[r] -= f * b[c]
+    return [b[k] / A[k][k] for k in range(8)] + [1]
 e = html.escape
 GMB = EMP["ficha_google"]
 
@@ -64,6 +76,21 @@ def quem_html(slug, cidade, home, btn, asset_fn, esc, site_url, razao):
     cp = "".join("<li>" + esc(c) + "</li>" for c in chips)
     return ('<section class="qs"><div class="w qs-g"><figure class="photo-frame qs-photo"><img src="' + asset_fn("foto-sobre.webp") + '" alt="Retrato de quem atende você, em ambiente com luz azul e verde" width="700" height="982" loading="lazy"></figure>'
             '<div><span class="tag"><i></i>Quem sou eu?</span><h2>' + esc(h) + '</h2><div class="qs-t">' + corpo + '</div><ul class="qs-c">' + cp + '</ul>' + extra + btn("Falar comigo no WhatsApp") + '</div></div></section>')
+
+GA_REDE = "G-EX9Q9FM10D"
+PX_REDE = "1890930635437032"
+TRK_JS = """(function(){try{var w=window,d=document;w.dataLayer=w.dataLayer||[];function gtag(){w.dataLayer.push(arguments)}
+var q=new URLSearchParams(location.search),a={};try{a=JSON.parse(localStorage.getItem('rs_attr')||'{}')}catch(e){}
+['utm_source','utm_medium','utm_campaign','utm_term','utm_content','gclid','fbclid'].forEach(function(k){if(q.get(k))a[k]=q.get(k)});
+if(!a.dominio){a.dominio=location.hostname;a.pagina=location.pathname;a.origem=d.referrer||'direto'}
+try{localStorage.setItem('rs_attr',JSON.stringify(a))}catch(e){}
+var on=0;function load(){if(on)return;on=1;
+var s=d.createElement('script');s.async=1;s.src='https://www.googletagmanager.com/gtag/js?id=GA_ID';d.head.appendChild(s);
+gtag('js',new Date());gtag('config','GA_ID',{custom_map:{dimension1:'site_dominio'}});gtag('event','rede_site_view',{site_dominio:location.hostname,site_pagina:location.pathname,origem:a.origem||''});
+!function(f,b,e,v,n,t,s){if(f.fbq)return;n=f.fbq=function(){n.callMethod?n.callMethod.apply(n,arguments):n.queue.push(arguments)};if(!f._fbq)f._fbq=n;n.push=n;n.loaded=!0;n.version='2.0';n.queue=[];t=b.createElement(e);t.async=!0;t.src=v;s=b.getElementsByTagName(e)[0];s.parentNode.insertBefore(t,s)}(w,d,'script','https://connect.facebook.net/en_US/fbevents.js');
+fbq('init','PX_ID');fbq('track','PageView')}
+['pointerdown','keydown','scroll','touchstart'].forEach(function(e){w.addEventListener(e,load,{once:true,passive:true})});setTimeout(load,4000);
+d.addEventListener('click',function(ev){var l=ev.target.closest&&ev.target.closest('a');if(!l)return;var h=l.getAttribute('href')||'';if(h.indexOf('wa.me')>-1){load();var c='RS-'+Math.random().toString(36).slice(2,7).toUpperCase();var p={codigo_clique:c,site_dominio:location.hostname,site_pagina:location.pathname,utm_source:a.utm_source||'',utm_campaign:a.utm_campaign||'',utm_term:a.utm_term||'',origem:a.origem||''};gtag('event','whatsapp_click',p);try{fbq('track','Contact',{content_name:location.hostname})}catch(e){}}},true)}catch(e){}})();""".replace("GA_ID", GA_REDE).replace("PX_ID", PX_REDE)
 
 ANIM_JS = "(function(){var d=document.documentElement;d.classList.add('js');var els=[].slice.call(document.querySelectorAll('.an'));if(!('IntersectionObserver' in window)){els.forEach(function(e){e.classList.add('on')});return}els.forEach(function(c){[].forEach.call(c.querySelectorAll('.dor i,.mk'),function(m,i){m.style.setProperty('--d',(i*.32)+'s')})});var o=new IntersectionObserver(function(es){es.forEach(function(x){if(x.isIntersecting){x.target.classList.add('on');o.unobserve(x.target)}})},{threshold:.3});els.forEach(function(e){o.observe(e)})})();"
 _TK = '<s class="mk"><svg viewBox="0 0 24 24" aria-hidden="true"><path pathLength="1" d="M5.5 12.5l4.3 4.3L18.5 7.5"/></svg></s>'
@@ -261,13 +288,15 @@ def make(site):
                   '<p class="calc-sc"><span class="calc-sc-ic" aria-hidden="true"><svg viewBox="0 0 24 24" width="18" height="18" style="vertical-align:-3px;margin-right:6px"><circle cx="12" cy="12" r="10" fill="currentColor"/><path d="M7 12.5l3.2 3.2L17 9" fill="none" stroke="#fff" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/></svg></span>Sem contrato: você pode parar quando quiser.</p>'
                   '<a class="btn cta js-wa" data-msg="' + e(msg) + '" data-base="' + base + '" href="' + base + '?text=' + _q(msg) + '" rel="noopener">' + wimg + 'Quero começar</a></div></div></div>'
                   '<div class="inc"><div class="hd ct"><span class="tag"><i></i>Plano de gestão</span><h2>O que está incluso no plano?</h2><p class="lead">Tudo isso está dentro dos ' + e(gv) + ' por mês. A verba dos anúncios é à parte e vai direto para as plataformas.</p></div><ul class="inc-list">' + its + '</ul></div></div></section>')
+                if blk.get("inc") is False:
+                    _i = body.rfind('<div class="inc">'); body = body[:_i] + '</div></section>'
             elif t == "filtro":
                 a = "".join("<li>" + e(x) + "</li>" for x in blk["para"]); n = "".join("<li>" + e(x) + "</li>" for x in blk["nao"])
                 body += '<section class="soft"><div class="w"><div class="hd">' + eyebrow(t) + '<h2>' + e(blk["h"]) + '</h2></div><div class="gr3 c2"><div class="cd"><h3>É para você se</h3><ul class="ul">' + a + '</ul></div><div class="cd"><h3>Não é para você se</h3><ul class="ul no">' + n + '</ul></div></div></div></section>'
             elif t == "provas":
                 def rc(i, r):
                     return ('<figure class="gr"><div class="gr-top"><span class="av" style="background:' + GCOLORS[i % 4] + '">' + e(r["nome"].strip()[0].upper()) + '</span><span class="gr-n"><b>' + e(r["nome"]) + '</b>' + ('<span class="lg">Local Guide</span>' if r.get("guia") else "") + '</span><svg class="gr-g" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-g"/></svg></div><div class="gr-st" role="img" aria-label="5 estrelas"></div><blockquote>' + e(r["texto"]) + '</blockquote></figure>')
-                A = "".join(rc(i, r) for i, r in enumerate(AVAL[:10])); B = "".join(rc(i + 1, r) for i, r in enumerate(AVAL[10:]))
+                _n = len(AVAL); _o = (sum(map(ord, site["slug"])) % _n) if site["slug"] not in ("trafego-limeira","agencia-limeira","cadastro-google","sites-vendas","automacao-whatsapp") else 0; AV2 = AVAL[_o:] + AVAL[:_o]; A = "".join(rc(i, r) for i, r in enumerate(AV2[:10])); B = "".join(rc(i + 1, r) for i, r in enumerate(AV2[10:]))
                 dup = lambda s: s + s.replace('<figure class="gr">', '<figure class="gr" aria-hidden="true">')
                 body += ('<section class="g-sec" id="avaliacoes"><div class="w"><div class="g-card"><div class="g-head"><div class="g-brand"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="#i-g"/></svg><span><b>Avaliações no Google</b><small>Matheus Rangel · Gestor de Tráfego Pago</small></span></div><div class="g-score"><span class="g-big">5,0</span><span><span class="g-stars" aria-hidden="true"></span><small><b>Excelente</b> · mais de 80 avaliações</small></span></div><a class="btn btn-ghost g-btn" href="' + GMB + '" target="_blank" rel="noopener">Ver todas no Google</a></div>'
                          '<div class="marquee"><div class="track">' + dup(A) + '</div></div><div class="marquee rev"><div class="track">' + dup(B) + '</div></div></div></div></section>')
@@ -295,7 +324,50 @@ def make(site):
                     q, a = tok(x["q"]), tok(x["a"])
                     faqs.append((q, a))
                     its += '<details' + (' open' if k == 0 else '') + '><summary><span>' + e(q) + '</span><i class="pm" aria-hidden="true"></i></summary><div class="fa"><p>' + hl(a) + '</p></div></details>'
-                body += '<section id="perguntas" class="fqs"><div class="w fqg"><figure class="photo-frame faq-photo"><img src="' + asset("foto-faq.webp") + '" alt="Matheus Rangel com notebook, em ambiente com luz azul e verde" width="700" height="982" loading="lazy"></figure><div><span class="tag">' + ic(site["icone"]) + 'Perguntas</span><h2>' + e(blk.get("h", "Perguntas frequentes")) + '</h2><div class="fq">' + its + '</div></div></div></section>'
+                if blk.get("foto") is False:
+                    body += '<section id="perguntas" class="fqs fqs-s"><div class="w"><div class="hd ct"><span class="tag">' + ic(site["icone"]) + 'Perguntas</span><h2>' + e(blk.get("h", "Perguntas frequentes")) + '</h2></div><div class="fq fq2">' + its + '</div></div></section>'
+                else:
+                    body += '<section id="perguntas" class="fqs"><div class="w fqg"><figure class="photo-frame faq-photo"><img src="' + asset("foto-faq.webp") + '" alt="Matheus Rangel com notebook, em ambiente com luz azul e verde" width="700" height="982" loading="lazy"></figure><div><span class="tag">' + ic(site["icone"]) + 'Perguntas</span><h2>' + e(blk.get("h", "Perguntas frequentes")) + '</h2><div class="fq">' + its + '</div></div></div></section>'
+            elif t == "tabela":
+                th = "".join("<th>" + e(c) + "</th>" for c in blk["cols"])
+                tr = "".join("<tr>" + "".join(("<td data-l=\"" + e(blk["cols"][j]) + "\">" + e(tok(c)) + "</td>") for j, c in enumerate(r)) + "</tr>" for r in blk["linhas"])
+                nt = ('<p class="mut tnote">' + e(blk["nota"]) + '</p>') if blk.get("nota") else ""
+                body += '<section class="soft"><div class="w"><div class="hd">' + '<h2>' + e(blk["h"]) + '</h2></div><div class="tb-wrap"><table class="tb"><thead><tr>' + th + '</tr></thead><tbody>' + tr + '</tbody></table></div>' + nt + '</div></section>'
+            elif t == "linha":
+                its = "".join('<li><b>' + e(x["h"]) + '</b><p>' + e(tok(x["t"])) + '</p></li>' for x in blk["itens"])
+                body += '<section><div class="w"><div class="hd"><h2>' + e(blk["h"]) + '</h2></div><ol class="tl' + (' tlh' if blk.get("modo") == "h" else '') + '">' + its + '</ol></div></section>'
+            elif t == "lado":
+                a, b2 = blk["a"], blk["b"]
+                col = lambda x: '<div class="ld"><h3>' + e(x["h"]) + '</h3><p>' + e(tok(x["t"])) + '</p></div>'
+                body += '<section class="tint"><div class="w"><div class="hd"><h2>' + e(blk["h"]) + '</h2></div><div class="gr3 c2 lados">' + col(a) + col(b2) + '</div></div></section>'
+            elif t == "manchete":
+                body += '<section class="mh"><div class="w"><h2>' + e(blk["h"]).replace("[[", '<span class="c">').replace("]]", "</span>") + '</h2><p>' + e(tok(blk["tx"])) + '</p>' + BTN(blk.get("btn", "Quero falar no WhatsApp")) + '</div></section>'
+            elif t == "zigue":
+                its = "".join('<div class="zg"><span class="zn">' + str(i + 1).zfill(2) + '</span><div><h3>' + e(x["h"]) + '</h3><p>' + e(tok(x["t"])) + '</p></div></div>' for i, x in enumerate(blk["itens"]))
+                body += '<section><div class="w"><div class="hd"><h2>' + e(blk["h"]) + '</h2></div><div class="zgs">' + its + '</div></div></section>'
+            elif t == "ticker":
+                _it = "".join('<span>' + e(x) + '</span>' for x in blk["itens"])
+                body += '<div class="tk" aria-hidden="true"><div class="tk-t">' + _it * 4 + '</div></div>'
+            elif t == "chat":
+                _hh = ["09:41", "09:41", "09:42", "09:42", "09:43", "09:43"]
+                _m = "".join('<div class="bb ' + ('me' if x["de"] == "eu" else 'cl') + '">' + e(tok(x["t"])) + '<small>' + _hh[k] + ('<svg viewBox="0 0 18 10" width="16" height="9"><path d="M1 5l3 3 6-7M7 8l1 1 6-8" fill="none" stroke="#53bdeb" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg>' if x["de"] == "eu" else '') + '</small></div>' for k, x in enumerate(blk["msgs"]))
+                _ini = e(blk.get("nome", "Cliente")[0].upper())
+                _mk = blk.get("mock", "m2"); _MI = json.load(open(ROOT + "/mockups.json", encoding="utf-8"))[_mk]
+                _Dh = blk.get("altura", 680); _s = _Dh / _MI["h"]; _Dw = round(_MI["w"] * _s)
+                _CW, _CH = 330, 716
+                _qd = _MI["quad"]; _dst = [[_qd[c][0] * _s, _qd[c][1] * _s] for c in ("tl", "tr", "br", "bl")]; _src = [[0, 0], [_CW, 0], [_CW, _CH], [0, _CH]]
+                _h = _homog(_src, _dst)
+                _mx = "matrix3d(%s)" % ",".join("%.6f" % v for v in (_h[0], _h[3], 0, _h[6], _h[1], _h[4], 0, _h[7], 0, 0, 1, 0, _h[2], _h[5], 0, _h[8]))
+                _ph = ('<div class="mkp ' + _mk + ' ' + blk.get("cor", "") + '" style="width:' + str(_Dw) + 'px;height:' + str(_Dh) + 'px"><div class="mkp-chat ' + ("nt" if _mk in ("m3", "m4", "m4f", "m1") else "di") + '" style="width:' + str(_CW) + 'px;height:' + str(_CH) + 'px;transform:' + _mx + '">'
+                       '<div class="ip-sb"><b>9:41</b><span><svg viewBox="0 0 18 12" width="17" height="11"><path d="M1 10h2v1H1zM5 7h2v4H5zM9 4h2v7H9zM13 1h2v10h-2z" fill="#111"/></svg><svg viewBox="0 0 26 12" width="25" height="12"><rect x=".5" y=".5" width="22" height="11" rx="3.5" fill="none" stroke="#111" opacity=".5"/><rect x="2" y="2" width="17" height="8" rx="2" fill="#111"/><rect x="23.5" y="4" width="2" height="4" rx="1" fill="#111" opacity=".5"/></svg></span></div>'
+                       '<div class="wa-h"><svg viewBox="0 0 24 24" width="22" height="22"><path d="M15 5l-7 7 7 7" fill="none" stroke="#0a84ff" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg><span class="wa-av">' + _ini + '</span><div><b>' + e(blk.get("nome", "Cliente")) + '</b><small>online</small></div></div>'
+                       '<div class="wa-b"><p class="wa-d">Hoje</p>' + _m + '</div>'
+                       '<div class="wa-in"><span>+</span><div>Mensagem</div></div><div class="ip-hi"></div></div>'
+                       '<img class="mkp-fr" src="' + asset(_mk + ".webp") + '" alt="" width="' + str(_Dw) + '" height="' + str(_Dh) + '" loading="lazy"></div>')
+                body += '<section class="chs ' + ("chs-e" if blk.get("lado") == "esq" else "") + '"><div class="w chg"><div class="chx"><h2>' + e(blk["h"]) + '</h2><p class="lead">' + e(tok(blk["tx"])) + '</p><p class="mut">' + e(blk.get("nota", "Exemplo ilustrativo de conversa")) + '</p></div><div class="mkp-st">' + _ph + '</div></div></section>'
+            elif t == "barras":
+                _b = "".join('<div class="br"><div class="br-l"><b>' + e(x["h"]) + '</b><span>' + e(x["v"]) + '</span></div><div class="br-t"><i style="--w:' + str(x["p"]) + '%"></i></div><p>' + e(tok(x["t"])) + '</p></div>' for x in blk["itens"])
+                body += '<section class="brs"><div class="w"><div class="hd"><h2>' + e(blk["h"]) + '</h2></div><div class="brg">' + _b + '</div></div></section>'
             elif t == "texto":
                 ps = "".join("<p>" + e(tok(x)) + "</p>" for x in blk.get("ps", []))
                 ls = ('<ul class="ul">' + "".join("<li>" + e(x) + "</li>" for x in blk["lista"]) + "</ul>") if blk.get("lista") else ""
@@ -366,10 +438,10 @@ def make(site):
         robots = "" if pub else '<meta name="robots" content="noindex,nofollow">'
         og = ('<meta property="og:title" content="' + e(p["title"]) + '"><meta property="og:description" content="' + e(p["desc"]) + '"><meta property="og:type" content="website"><meta property="og:url" content="' + url + '"><meta property="og:image" content="' + base_url + '/assets/og.jpg"><meta property="og:locale" content="pt_BR">')
         fonts = '<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin><link href="' + GFONT + '" rel="stylesheet">'
-        theme = "<style>" + theme_css(T) + BASE_CSS + (GOOGLE_CSS if T.get("google") else (pal_css(T["pal"]) if T.get("pal") else "")) + "</style>"
+        theme = "<style>" + theme_css(T) + BASE_CSS + (GOOGLE_CSS if T.get("google") else (pal_css(T["pal"]) if T.get("pal") else "")) + site.get("css_extra", "") + "</style>"
         body = post_anim(body)
         js = ("<script>" + CALC_JS + "</script>") if usa_calc else ""
-        js += "<script>" + ANIM_JS + "</script>"
+        js += "<script>" + ANIM_JS + "</script><script>" + TRK_JS + "</script>"
         doc = ('<!doctype html><html lang="pt-BR"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>' + e(p["title"]) + '</title><meta name="description" content="' + e(p["desc"]) + '">' + robots + '<link rel="canonical" href="' + url + '">' + og + '<meta name="theme-color" content="' + T["acc"] + '">' + (FAVLINKS if os.path.exists(ROOT + "/assets/favicon.ico") else '') + fonts + theme + ld + '</head><body class="cs-' + T["cards"] + '"><a class="skip" href="#main">Ir para o conteúdo</a>' + SYM + top + '<main id="main">' + body + '</main>' + foot + fx + js + '</body></html>')
         return doc, url
 
@@ -391,7 +463,7 @@ def make(site):
     if pub and (EMP["cnpj"] == "PREENCHER" or "PENDENTE" in site["dominio"] or todos):
         sys.exit("bloqueado: CNPJ, dominio ou TODO pendente")
     open(out + "/robots.txt", "w").write(("User-agent: *\nAllow: /\nSitemap: https://" + site["dominio"] + "/sitemap.xml\n") if pub else "User-agent: *\nDisallow: /\n")
-    if pub:
+    if pub or "PENDENTE" not in site["dominio"]:
         open(out + "/sitemap.xml", "w").write('<?xml version="1.0" encoding="UTF-8"?><urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">' + "".join("<url><loc>" + u + "</loc></url>" for u in urls) + "</urlset>")
     print(site["slug"], len(urls), "paginas", "PUBLICADO" if pub else "previa noindex", "pendencias:", len(todos))
 
